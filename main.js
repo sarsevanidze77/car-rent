@@ -16,12 +16,15 @@ import Car from "./models/Car.js";
 import Booking from "./models/Booking.js";
 
 const app = express();
-const PORT = 3000;
+
+const PORT = process.env.PORT || 3000;
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
-  throw new Error("JWT_SECRET არ არის მითითებული ან ძალიან მოკლეა. შეამოწმე .env ფაილი.");
+  throw new Error(
+    "JWT_SECRET არ არის მითითებული ან ძალიან მოკლეა. შეამოწმე Environment Variables."
+  );
 }
 
 // ======================================
@@ -88,7 +91,6 @@ const upload = multer({
 // AUTHENTICATION
 // ======================================
 
-// Token-ის შემოწმება
 const authenticateToken = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -124,7 +126,10 @@ const authenticateToken = async (req, res, next) => {
   }
 };
 
-// მხოლოდ Admin-ს აქვს წვდომა
+// ======================================
+// ADMIN AUTHORIZATION
+// ======================================
+
 const requireAdmin = (req, res, next) => {
   if (!req.user || String(req.user.role).toLowerCase() !== "admin") {
     return res.status(403).json({
@@ -210,7 +215,7 @@ app.post("/register", async (req, res) => {
 });
 
 // ======================================
-// LOGIN WITH JWT
+// LOGIN
 // ======================================
 
 app.post("/login", async (req, res) => {
@@ -777,7 +782,6 @@ app.delete(
         });
       }
 
-      // Admin-ის ანგარიშის წაშლა აკრძალულია
       if (String(user.role).toLowerCase() === "admin") {
         return res.status(403).json({
           success: false,
@@ -785,7 +789,6 @@ app.delete(
         });
       }
 
-      // საკუთარი ანგარიშის წაშლაც აკრძალულია
       if (user._id.toString() === req.user._id.toString()) {
         return res.status(403).json({
           success: false,
@@ -793,7 +796,6 @@ app.delete(
         });
       }
 
-      // მომხმარებლის ატვირთული ავატარის წაშლა
       if (user.avatar && user.avatar.startsWith("/uploads/")) {
         const avatarName = path.basename(user.avatar);
         const avatarPath = path.join(uploadsPath, avatarName);
@@ -803,10 +805,8 @@ app.delete(
         }
       }
 
-      // მომხმარებლის წაშლა
       await User.findByIdAndDelete(id);
 
-      // ძველი ჯავშნები შეგნებულად რჩება ისტორიაში
       res.json({
         success: true,
         message: "მომხმარებელი წარმატებით წაიშალა",
@@ -893,15 +893,20 @@ app.use((error, req, res, next) => {
 // DATABASE CONNECTION
 // ======================================
 
+const MONGO_URI =
+  process.env.MONGO_URI ||
+  "mongodb://127.0.0.1:27017/car-rent";
+
 mongoose
-  .connect("mongodb://127.0.0.1:27017/car-rent")
+  .connect(MONGO_URI)
   .then(() => {
     console.log("MongoDB connected successfully");
 
     app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
+      console.log(`Server running on port ${PORT}`);
     });
   })
   .catch((error) => {
     console.error("MongoDB connection error:", error);
+    process.exit(1);
   });
